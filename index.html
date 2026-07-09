@@ -4,50 +4,65 @@
   <title>Location Form</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    body { font-family: sans-serif; margin: 0; padding: 20px; text-align: center; }
-    #loading { margin-top: 50px; }
-    #error { color: #d32f2f; display: none; margin-top: 20px; }
-    iframe { width: 100%; height: 90vh; border: none; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 0; }
+    #loading { 
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+      background: #f8f9fa; display: flex; flex-direction: column; 
+      align-items: center; justify-content: center; z-index: 9999;
+    }
+    #loading p { margin: 10px 0; color: #666; }
+    #error { color: #d32f2f; display: none; text-align: center; padding: 20px; }
+    iframe { width: 100%; height: 100vh; border: none; display: none; }
   </style>
   <script>
-    async function getLocation() {
-      return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject('Geolocation not supported by this browser');
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve({
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude
-          }),
-          (err) => reject(err.message),
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-        );
-      });
-    }
-
+    // REPLACE THIS with your actual Tally form ID
+    const TALLY_FORM_ID = 'YOUR_FORM_ID_HERE';
+    
     async function init() {
-      const TALLY_FORM_ID = 'YOUR_FORM_ID'; // <-- Replace with your actual Tally form ID
       const loadingEl = document.getElementById('loading');
       const errorEl = document.getElementById('error');
       const iframeEl = document.getElementById('tally-embed');
-
-      try {
-        const loc = await getLocation();
-        const tallyUrl = `https://tally.so/r/${TALLY_FORM_ID}?lat=${loc.lat}&lng=${loc.lng}`;
-        iframeEl.src = tallyUrl;
-        loadingEl.style.display = 'none';
-      } catch (e) {
+      
+      if (!navigator.geolocation) {
         loadingEl.style.display = 'none';
         errorEl.style.display = 'block';
-        errorEl.textContent = `Location error: ${e}. You can still fill out the form.`;
+        errorEl.textContent = 'Geolocation not supported. Loading form without location...';
         iframeEl.src = `https://tally.so/r/${TALLY_FORM_ID}`;
+        iframeEl.style.display = 'block';
+        return;
       }
+      
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          // Hidden fields auto-capture URL params by name
+          const tallyUrl = `https://tally.so/r/${TALLY_FORM_ID}?lat=${lat}&lng=${lng}`;
+          iframeEl.src = tallyUrl;
+          iframeEl.style.display = 'block';
+          loadingEl.style.display = 'none';
+        },
+        (err) => {
+          console.error('Location error:', err);
+          loadingEl.style.display = 'none';
+          errorEl.style.display = 'block';
+          errorEl.innerHTML = `
+            <p>Could not get location: ${err.message}</p>
+            <p>Loading form anyway...</p>
+          `;
+          iframeEl.src = `https://tally.so/r/${TALLY_FORM_ID}`;
+          iframeEl.style.display = 'block';
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
     }
   </script>
 </head>
 <body onload="init()">
-  <div id="loading">Getting your location...</div>
+  <div id="loading">
+    <p>📍 Getting your location...</p>
+    <p>Please allow location access when prompted</p>
+  </div>
   <div id="error"></div>
   <iframe id="tally-embed"></iframe>
 </body>
